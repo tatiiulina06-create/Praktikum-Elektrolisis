@@ -1,0 +1,1225 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual Lab Kimia: Praktikum Sel Elektrolisis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .font-chem {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Animasi Aliran Elektron pada Kawat */
+    @keyframes flowElectronLeft {
+      0% { stroke-dashoffset: 40; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .electron-flow {
+      stroke-dasharray: 6 14;
+      animation: flowElectronLeft 1.2s linear infinite;
+    }
+    /* Animasi Gelembung Gas */
+    @keyframes riseBubble {
+      0% {
+        transform: translateY(0) scale(0.7);
+        opacity: 0;
+      }
+      20% {
+        opacity: 0.85;
+      }
+      85% {
+        opacity: 0.7;
+      }
+      100% {
+        transform: translateY(-135px) scale(1.15);
+        opacity: 0;
+      }
+    }
+    .bubble {
+      animation: riseBubble var(--dur, 2.2s) ease-in infinite;
+      animation-delay: var(--delay, 0s);
+    }
+    /* Animasi Tetesan Pipet */
+    @keyframes dropFall {
+      0% { transform: translateY(0) scale(0.8); opacity: 1; }
+      80% { transform: translateY(45px) scale(1); opacity: 0.9; }
+      100% { transform: translateY(55px) scale(1.4); opacity: 0; }
+    }
+    .pipette-drop {
+      animation: dropFall 0.8s ease-in forwards;
+    }
+    /* Custom scrollbar lembut */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Navbar / Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Virtual Lab: Sel Elektrolisis</h1>
+          <p class="text-xs text-slate-500">Simulasi Interaktif Reaksi Redoks, Indikator Warna &amp; Lembar Praktikum</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="statusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+          Arus Listrik: MATI
+        </span>
+        <button onclick="bukaPanduanModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
+          Panduan Singkat
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Panel Atas: Konfigurasi Alat & Bahan + Visualisasi Tabung U -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Kolom Kiri: Kontrol Variabel Praktikum (5 kolom di layar besar) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">1</span>
+              Pengaturan Alat &amp; Bahan
+            </h2>
+            <span class="text-xs font-medium text-slate-400">Variabel Bebas</span>
+          </div>
+
+          <!-- Pilih Larutan Elektrolit -->
+          <div>
+            <label for="selectElectrolyte" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Larutan Elektrolit (0,5 M)
+            </label>
+            <select id="selectElectrolyte" onchange="ubahKonfigurasi()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition">
+              <option value="KI">Larutan Kalium Iodida (KI) — Tak Berwarna</option>
+              <option value="Na2SO4">Larutan Natrium Sulfat (Na₂SO₄) — Tak Berwarna</option>
+              <option value="CuSO4">Larutan Tembaga(II) Sulfat (CuSO₄) — Biru</option>
+              <option value="NaCl">Larutan Natrium Klorida Pekat (NaCl) — Tak Berwarna</option>
+            </select>
+          </div>
+
+          <!-- Pilih Jenis Elektroda -->
+          <div>
+            <label for="selectElectrode" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Jenis Elektroda (Katoda &amp; Anoda)
+            </label>
+            <select id="selectElectrode" onchange="ubahKonfigurasi()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition">
+              <option value="C">Elektroda Karbon / Grafit (C) — Inert</option>
+              <option value="Cu">Elektroda Tembaga (Cu) — Aktif / Non-Inert</option>
+            </select>
+          </div>
+
+          <!-- Pilih Indikator Kimia -->
+          <div>
+            <label for="selectIndicator" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Larutan Indikator Penguji
+            </label>
+            <select id="selectIndicator" onchange="ubahIndikatorPilihan()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition">
+              <option value="none">Tanpa Indikator (Amati Warna Alami)</option>
+              <option value="pp">Fenolftalein (PP) — Uji Sifat Basa (OH⁻)</option>
+              <option value="amilum">Larutan Amilum (Kanji) — Uji Gas/Zat Iodin (I₂)</option>
+              <option value="lakmus">Indikator Universal / Lakmus Cair — Uji Asam &amp; Basa</option>
+            </select>
+          </div>
+
+          <!-- Tombol Aksi Utama -->
+          <div class="pt-2 space-y-2.5">
+            <button id="btnPower" onclick="togglePower()" class="w-full py-3 px-4 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-sm transition flex items-center justify-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd" />
+              </svg>
+              <span id="btnPowerText">Nyalakan Sumber Arus (DC 6V)</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btnDropIndicator" onclick="teteskanIndikator()" class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition flex items-center justify-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                </svg>
+                Teteskan Indikator
+              </button>
+
+              <button onclick="resetPraktikum()" class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition flex items-center justify-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Reset Alat
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ringkasan Keterangan Visual Saat Ini -->
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">Observasi Visual Langsung:</span>
+            <span id="timerLabel" class="text-xs font-mono text-slate-500">Waktu: 0 dtk</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+              <div class="font-bold text-blue-700 mb-0.5">Ruang Katoda (-)</div>
+              <p id="obsCathodeText" class="text-slate-600 leading-snug">Belum ada reaksi. Larutan dalam kondisi awal.</p>
+            </div>
+            <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+              <div class="font-bold text-rose-700 mb-0.5">Ruang Anoda (+)</div>
+              <p id="obsAnodeText" class="text-slate-600 leading-snug">Belum ada reaksi. Larutan dalam kondisi awal.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kolom Kanan: Simulator Tabung U Interaktif (7 kolom di layar besar) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-3">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">2</span>
+            Simulator Tabung U Sel Elektrolisis
+          </h2>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1 font-semibold text-blue-700">
+              <span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span> Katoda (-) Reduksi
+            </span>
+            <span class="inline-flex items-center gap-1 font-semibold text-rose-700">
+              <span class="w-2.5 h-2.5 rounded-sm bg-rose-600"></span> Anoda (+) Oksidasi
+            </span>
+          </div>
+        </div>
+
+        <!-- Area SVG Tabung U -->
+        <div class="relative flex-1 min-h-[340px] bg-gradient-to-b from-slate-50 to-slate-100/70 rounded-xl border border-slate-200 flex items-center justify-center overflow-hidden p-2">
+          <svg id="electrolysisSvg" viewBox="0 0 600 410" class="w-full max-w-[560px] h-auto select-none">
+            <defs>
+              <!-- Gradien Larutan Kiri (Katoda) & Kanan (Anoda) dengan Transisi Halus -->
+              <linearGradient id="solutionGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop id="gradLeftOuter" offset="0%" stop-color="#e0f2fe" stop-opacity="0.65" />
+                <stop id="gradLeftInner" offset="38%" stop-color="#e0f2fe" stop-opacity="0.65" />
+                <stop id="gradCenter" offset="50%" stop-color="#e0f2fe" stop-opacity="0.55" />
+                <stop id="gradRightInner" offset="62%" stop-color="#e0f2fe" stop-opacity="0.65" />
+                <stop id="gradRightOuter" offset="100%" stop-color="#e0f2fe" stop-opacity="0.65" />
+              </linearGradient>
+
+              <!-- ClipPath untuk isi cairan di dalam Tabung U -->
+              <clipPath id="uTubeLiquidClip">
+                <path d="M 152 175 L 152 300 A 148 95 0 0 0 448 300 L 448 175 L 382 175 L 382 295 A 82 48 0 0 1 218 295 L 218 175 Z" />
+              </clipPath>
+
+              <!-- Gradien Batang Elektroda Karbon -->
+              <linearGradient id="carbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#1e293b" />
+                <stop offset="50%" stop-color="#475569" />
+                <stop offset="100%" stop-color="#0f172a" />
+              </linearGradient>
+
+              <!-- Gradien Batang Elektroda Tembaga -->
+              <linearGradient id="copperGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#b45309" />
+                <stop offset="50%" stop-color="#f59e0b" />
+                <stop offset="100%" stop-color="#92400e" />
+              </linearGradient>
+            </defs>
+
+            <!-- Sumber Arus DC (Baterai / Power Supply) di Atas -->
+            <g id="powerSupplyGroup" transform="translate(230, 14)">
+              <rect x="0" y="0" width="140" height="54" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+              <text x="70" y="20" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="1">SUMBER ARUS DC</text>
+              <text id="voltageDisplay" x="70" y="40" text-anchor="middle" fill="#64748b" font-size="14" font-family="JetBrains Mono, monospace" font-weight="700">0.0 V (OFF)</text>
+              <!-- Kutub Negatif (-) Kiri -->
+              <circle cx="14" cy="42" r="7" fill="#2563eb" />
+              <text x="14" y="46" text-anchor="middle" fill="white" font-size="13" font-weight="bold">-</text>
+              <!-- Kutub Positif (+) Kanan -->
+              <circle cx="126" cy="42" r="7" fill="#e11d48" />
+              <text x="126" y="46" text-anchor="middle" fill="white" font-size="12" font-weight="bold">+</text>
+            </g>
+
+            <!-- Kabel Penghubung Katoda (Kiri - Biru) -->
+            <path d="M 230 42 L 185 42 L 185 115" fill="none" stroke="#2563eb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Kabel Penghubung Anoda (Kanan - Merah) -->
+            <path d="M 370 42 L 415 42 L 415 115" fill="none" stroke="#e11d48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+
+            <!-- Animasi Aliran Elektron (Dari Anoda -> Power Supply -> Katoda) -->
+            <g id="electronFlowGroup" class="hidden">
+              <!-- Elektron naik dari anoda ke sumber arus -->
+              <path d="M 415 115 L 415 42 L 370 42" fill="none" stroke="#facc15" stroke-width="3" class="electron-flow" />
+              <!-- Elektron turun dari sumber arus ke katoda -->
+              <path d="M 230 42 L 185 42 L 185 115" fill="none" stroke="#facc15" stroke-width="3" class="electron-flow" />
+              <text x="145" y="75" fill="#1d4ed8" font-size="11" font-weight="700">e⁻ masuk</text>
+              <text x="424" y="75" fill="#be123c" font-size="11" font-weight="700">e⁻ keluar</text>
+            </g>
+
+            <!-- Pipet Tetes Indikator (Muncul saat tombol Teteskan Indikator ditekan) -->
+            <g id="pipetteLeft" class="hidden" transform="translate(173, 72)">
+              <rect x="6" y="0" width="12" height="16" rx="4" fill="#6366f1" />
+              <polygon points="8,16 16,16 13,34 11,34" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
+              <circle id="dropLeftCircle" cx="12" cy="38" r="4.5" fill="#ec4899" />
+            </g>
+            <g id="pipetteRight" class="hidden" transform="translate(403, 72)">
+              <rect x="6" y="0" width="12" height="16" rx="4" fill="#6366f1" />
+              <polygon points="8,16 16,16 13,34 11,34" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
+              <circle id="dropRightCircle" cx="12" cy="38" r="4.5" fill="#ec4899" />
+            </g>
+
+            <!-- Cairan Elektrolit di dalam Tabung U -->
+            <g clip-path="url(#uTubeLiquidClip)">
+              <rect x="140" y="165" width="320" height="240" fill="url(#solutionGradient)" />
+              <!-- Permukaan meniskus kiri dan kanan -->
+              <ellipse cx="185" cy="175" rx="33" ry="4" fill="#ffffff" fill-opacity="0.45" />
+              <ellipse cx="415" cy="175" rx="33" ry="4" fill="#ffffff" fill-opacity="0.45" />
+            </g>
+
+            <!-- Elektroda Kiri: KATODA (-) -->
+            <g id="cathodeGroup">
+              <rect id="cathodeRod" x="176" y="112" width="18" height="165" rx="4" fill="url(#carbonGrad)" />
+              <!-- Lapisan Endapan Logam pada Katoda (jika terjadi reduksi kation logam seperti Cu2+ -> Cu) -->
+              <rect id="cathodeDeposit" x="174" y="175" width="22" height="103" rx="5" fill="#d97706" opacity="0" stroke="#92400e" stroke-width="1.5" />
+              <!-- Label Katoda -->
+              <rect x="72" y="122" width="84" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" />
+              <text x="114" y="138" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="800">KATODA (-)</text>
+              <text id="cathodeMatLabel" x="114" y="152" text-anchor="middle" fill="#3b82f6" font-size="10" font-weight="600">Karbon (C)</text>
+            </g>
+
+            <!-- Elektroda Kanan: ANODA (+) -->
+            <g id="anodeGroup">
+              <rect id="anodeRod" x="406" y="112" width="18" height="165" rx="4" fill="url(#carbonGrad)" />
+              <!-- Efek Pengikisan / Pelarutan Anoda Aktif (jika elektroda Cu dioksidasi) -->
+              <rect id="anodeCorrode" x="407" y="176" width="16" height="100" rx="3" fill="#fef3c7" opacity="0" stroke="#d97706" stroke-dasharray="3 2" stroke-width="1.5" />
+              <!-- Label Anoda -->
+              <rect x="444" y="122" width="84" height="38" rx="8" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.5" />
+              <text x="486" y="138" text-anchor="middle" fill="#be123c" font-size="11" font-weight="800">ANODA (+)</text>
+              <text id="anodeMatLabel" x="486" y="152" text-anchor="middle" fill="#e11d48" font-size="10" font-weight="600">Karbon (C)</text>
+            </g>
+
+            <!-- Wadah Gelembung Gas Katoda & Anoda -->
+            <g id="cathodeBubbles"></g>
+            <g id="anodeBubbles"></g>
+
+            <!-- Dinding Kaca Tabung U -->
+            <path d="M 148 135 L 148 300 A 152 99 0 0 0 452 300 L 452 135" fill="none" stroke="#64748b" stroke-width="4" stroke-linecap="round" />
+            <path d="M 222 135 L 222 295 A 78 44 0 0 0 378 295 L 378 135" fill="none" stroke="#64748b" stroke-width="4" stroke-linecap="round" />
+            <!-- Bibir Tabung U -->
+            <ellipse cx="185" cy="135" rx="37" ry="6" fill="none" stroke="#64748b" stroke-width="3" />
+            <ellipse cx="415" cy="135" rx="37" ry="6" fill="none" stroke="#64748b" stroke-width="3" />
+
+            <!-- Label Larutan di Bawah Tabung -->
+            <rect x="195" y="362" width="210" height="32" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text id="tubeSolutionBadge" x="300" y="382" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">Larutan KI 0,5 M</text>
+          </svg>
+        </div>
+
+        <!-- Legenda Indikator Warna -->
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+          <span class="font-semibold text-slate-700">Petunjuk Warna Indikator:</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-pink-500"></span> PP + OH⁻ (Basa) = Merah Muda/Ungu</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-950"></span> Amilum + I₂ = Biru Tua</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-700"></span> I₂ Alami = Kuning/Cokelat</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Tengah: Persamaan Reaksi Dinamis & Mode Susun Reaksi Pengguna -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">3</span>
+            Persamaan Reaksi Sel Elektrolisis
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Persamaan otomatis menyesuaikan pilihan elektrolit &amp; elektroda, atau aktifkan mode latihan untuk menyusun persamaan sendiri.</p>
+        </div>
+
+        <!-- Switch Mode Persamaan -->
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <button id="tabAutoEq" onclick="setEquationMode('auto')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-700 shadow-sm transition">
+            Tampilan Otomatis
+          </button>
+          <button id="tabCustomEq" onclick="setEquationMode('custom')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+            Ubah / Susun Reaksi Sendiri
+          </button>
+        </div>
+      </div>
+
+      <!-- MODE A: Tampilan Persamaan Reaksi Otomatis -->
+      <div id="autoEquationPanel" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Setengah Reaksi Katoda -->
+        <div class="rounded-xl bg-blue-50/70 border border-blue-200 p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-blue-800">Katoda (-) • Reduksi</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-700">Kation / H₂O</span>
+          </div>
+          <div id="autoCathodeEq" class="font-chem text-sm sm:text-base font-bold text-slate-900 bg-white p-3 rounded-lg border border-blue-100 overflow-x-auto">
+            2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)
+          </div>
+          <p id="autoCathodeReason" class="text-xs text-slate-600 leading-relaxed">
+            Ion K⁺ termasuk golongan IA (E° lebih negatif dari air), sehingga molekul air yang tereduksi menghasilkan gas H₂ dan ion OH⁻ (basa).
+          </p>
+        </div>
+
+        <!-- Setengah Reaksi Anoda -->
+        <div class="rounded-xl bg-rose-50/70 border border-rose-200 p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-rose-800">Anoda (+) • Oksidasi</span>
+            <span id="anodeRuleBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-100 text-rose-700">Elektroda Inert</span>
+          </div>
+          <div id="autoAnodeEq" class="font-chem text-sm sm:text-base font-bold text-slate-900 bg-white p-3 rounded-lg border border-rose-100 overflow-x-auto">
+            2I⁻(aq) → I₂(aq) + 2e⁻
+          </div>
+          <p id="autoAnodeReason" class="text-xs text-slate-600 leading-relaxed">
+            Elektroda karbon bersifat inert dan anion I⁻ adalah ion halida, sehingga I⁻ teroksidasi membentuk molekul iodin (I₂) berwarna kuning-cokelat.
+          </p>
+        </div>
+
+        <!-- Reaksi Sel Total -->
+        <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Reaksi Redoks Total</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">Setara</span>
+          </div>
+          <div id="autoTotalEq" class="font-chem text-sm sm:text-base font-bold text-slate-900 bg-white p-3 rounded-lg border border-emerald-100 overflow-x-auto">
+            2H₂O(l) + 2I⁻(aq) → H₂(g) + I₂(aq) + 2OH⁻(aq)
+          </div>
+          <p id="autoTotalSummary" class="text-xs text-slate-600 leading-relaxed">
+            Produk utama: Gelembung gas H₂ &amp; larutan basa di katoda; larutan I₂ cokelat di anoda.
+          </p>
+        </div>
+      </div>
+
+      <!-- MODE B: Ubah & Susun Persamaan Reaksi Sendiri (Interaktif Pengguna) -->
+      <div id="customEquationPanel" class="hidden space-y-4">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <strong>Mode Eksperimen Persamaan:</strong> Pilih spesi reaksi yang tepat pada Katoda (-) dan Anoda (+), lalu sesuaikan koefisien reaksi total agar jumlah atom dan muatan setara!
+          </div>
+          <button onclick="resetCustomBuilder()" class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-200/70 hover:bg-amber-200 font-semibold text-amber-950 transition">
+            Reset Pilihan
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Pilihan Reaksi Katoda oleh Pengguna -->
+          <div class="p-4 rounded-xl border border-blue-200 bg-blue-50/40 space-y-2.5">
+            <label for="userCathodeSelect" class="block text-xs font-bold uppercase text-blue-800">
+              1. Pilih Setengah Reaksi di Katoda (-):
+            </label>
+            <select id="userCathodeSelect" class="w-full font-chem text-xs sm:text-sm rounded-lg border border-blue-300 bg-white p-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">-- Pilih reaksi reduksi di katoda --</option>
+              <option value="H2O_red">2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)</option>
+              <option value="Cu_red">Cu²⁺(aq) + 2e⁻ → Cu(s)</option>
+              <option value="K_red">K⁺(aq) + e⁻ → K(s)</option>
+              <option value="Na_red">Na⁺(aq) + e⁻ → Na(s)</option>
+              <option value="H2O_ox">2H₂O(l) → O₂(g) + 4H⁺(aq) + 4e⁻</option>
+            </select>
+          </div>
+
+          <!-- Pilihan Reaksi Anoda oleh Pengguna -->
+          <div class="p-4 rounded-xl border border-rose-200 bg-rose-50/40 space-y-2.5">
+            <label for="userAnodeSelect" class="block text-xs font-bold uppercase text-rose-800">
+              2. Pilih Setengah Reaksi di Anoda (+):
+            </label>
+            <select id="userAnodeSelect" class="w-full font-chem text-xs sm:text-sm rounded-lg border border-rose-300 bg-white p-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500">
+              <option value="">-- Pilih reaksi oksidasi di anoda --</option>
+              <option value="I_ox">2I⁻(aq) → I₂(aq) + 2e⁻</option>
+              <option value="Cl_ox">2Cl⁻(aq) → Cl₂(g) + 2e⁻</option>
+              <option value="H2O_ox">2H₂O(l) → O₂(g) + 4H⁺(aq) + 4e⁻</option>
+              <option value="Cu_ox">Cu(s) → Cu²⁺(aq) + 2e⁻</option>
+              <option value="SO4_ox">2SO₄²⁻(aq) → S₂O₈²⁻(aq) + 2e⁻</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Penyetaraan Koefisien Reaksi Total -->
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+          <div class="text-xs font-bold uppercase text-slate-700">
+            3. Ubah Koefisien Penyetaraan Elektron (Pengali Reaksi):
+          </div>
+          <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
+            <div class="flex items-center gap-2">
+              <label for="coefCathode" class="font-semibold text-blue-800">Pengali Katoda (×):</label>
+              <input id="coefCathode" type="number" min="1" max="4" value="1" class="w-16 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-center font-chem font-bold" />
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="coefAnode" class="font-semibold text-rose-800">Pengali Anoda (×):</label>
+              <input id="coefAnode" type="number" min="1" max="4" value="1" class="w-16 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-center font-chem font-bold" />
+            </div>
+            <button onclick="periksaPersamaanPengguna()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+              Periksa &amp; Terapkan Persamaan
+            </button>
+          </div>
+
+          <!-- Hasil Evaluasi Jawaban Pengguna -->
+          <div id="customFeedbackBox" class="hidden rounded-xl p-3.5 text-xs sm:text-sm border"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Bawah: Tabel Lembar Pengamatan Praktikum -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">4</span>
+            Tabel Data Pengamatan Praktikum
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Catat hasil perubahan warna dan gelembung/endapan setelah menyalakan arus dan meneteskan indikator.</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="catatHasilKeTabel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+            <span>+ Catat Pengamatan Saat Ini</span>
+          </button>
+          <button onclick="hapusSemuaCatatan()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs border border-slate-300 transition">
+            Bersihkan Tabel
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <th class="py-3 px-3.5 font-bold">No</th>
+              <th class="py-3 px-3.5 font-bold">Larutan &amp; Elektroda</th>
+              <th class="py-3 px-3.5 font-bold">Indikator</th>
+              <th class="py-3 px-3.5 font-bold">Pengamatan Katoda (-)</th>
+              <th class="py-3 px-3.5 font-bold">Pengamatan Anoda (+)</th>
+              <th class="py-3 px-3.5 font-bold">Kesimpulan Produk</th>
+            </tr>
+          </thead>
+          <tbody id="observationTableBody" class="divide-y divide-slate-200 bg-white">
+            <tr id="emptyRow">
+              <td colspan="6" class="py-6 px-4 text-center text-slate-400 text-xs">
+                Belum ada data tercatat. Nyalakan sumber arus DC, teteskan indikator, lalu klik <strong>"+ Catat Pengamatan Saat Ini"</strong>.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Media Pembelajaran Kimia Interaktif — Praktikum Sel Elektrolisis</span>
+      <span>Siap di-hosting di GitHub Pages (Single-File HTML)</span>
+    </div>
+  </footer>
+
+  <!-- Modal Panduan Singkat -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Cara Menggunakan Virtual Lab Elektrolisis</h3>
+        <button onclick="tutupPanduanModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <ol class="list-decimal list-inside space-y-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+        <li>Pilih <strong>Larutan Elektrolit</strong> (KI, Na₂SO₄, CuSO₄, atau NaCl pekat) dan <strong>Jenis Elektroda</strong> (Karbon inert atau Tembaga aktif).</li>
+        <li>Klik <strong>Nyalakan Sumber Arus (DC 6V)</strong> untuk memulai aliran elektron dari anoda (+) ke katoda (-).</li>
+        <li>Pilih larutan indikator lalu klik <strong>Teteskan Indikator</strong> untuk mengamati perubahan warna spesifik di ruang katoda dan anoda.</li>
+        <li>Gunakan tab <strong>Ubah / Susun Reaksi Sendiri</strong> untuk melatih pemilihan setengah reaksi redoks dan penyetaraan koefisiennya.</li>
+        <li>Klik <strong>+ Catat Pengamatan Saat Ini</strong> untuk menyimpan hasil percobaan ke dalam tabel laporan.</li>
+      </ol>
+      <div class="pt-2 flex justify-end">
+        <button onclick="tutupPanduanModal()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">
+          Mengerti, Mulai Praktikum
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logika JavaScript Simulasi Elektrolisis -->
+  <script>
+    // Basis Data Reaksi & Efek Visual Sel Elektrolisis
+    const ELECTROLYSIS_DATA = {
+      "KI_C": {
+        name: "Larutan KI 0,5 M (Elektroda C)",
+        initialColor: "#f1f5f9",
+        cathodeEq: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)",
+        anodeEq: "2I⁻(aq) → I₂(aq) + 2e⁻",
+        totalEq: "2H₂O(l) + 2I⁻(aq) → H₂(g) + I₂(aq) + 2OH⁻(aq)",
+        cathodeReason: "Kation K⁺ (golongan IA) memiliki E° lebih negatif daripada H₂O, sehingga air tereduksi menjadi gas H₂ dan ion OH⁻.",
+        anodeReason: "Elektroda C inert dan anion I⁻ adalah ion halida, sehingga ion I⁻ teroksidasi menjadi iodin (I₂).",
+        totalSummary: "Katoda: gas H₂ & basa (OH⁻); Anoda: larutan iodin (I₂).",
+        cathodeKey: "H2O_red",
+        anodeKey: "I_ox",
+        reqCoefC: 1,
+        reqCoefA: 1,
+        cathodeGas: true,
+        anodeGas: false,
+        cathodeDeposit: false,
+        anodeCorrode: false,
+        // Warna larutan saat arus menyala (tanpa indikator)
+        naturalLeftColor: "#f1f5f9",
+        naturalRightColor: "#d97706", // Kuning kecokelatan I2
+        // Warna saat indikator diteteskan
+        indicators: {
+          none: { left: "#f1f5f9", right: "#d97706", leftDesc: "Gelembung gas H₂ tak berwarna.", rightDesc: "Larutan berubah kuning kecokelatan (terbentuk I₂)." },
+          pp: { left: "#ec4899", right: "#d97706", leftDesc: "Gelembung gas H₂ & larutan menjadi merah muda keunguan (basa OH⁻).", rightDesc: "Larutan tetap kuning kecokelatan (I₂, bukan basa)." },
+          amilum: { left: "#f1f5f9", right: "#1e1b4b", leftDesc: "Gelembung gas H₂, larutan tetap bening.", rightDesc: "Larutan berubah biru tua pekat (kompleks amilum-iodin I₂)." },
+          lakmus: { left: "#2563eb", right: "#d97706", leftDesc: "Gelembung gas H₂ & larutan biru (sifat basa OH⁻).", rightDesc: "Larutan kecokelatan akibat terbentuknya I₂." }
+        }
+      },
+      "KI_Cu": {
+        name: "Larutan KI 0,5 M (Elektroda Cu)",
+        initialColor: "#f1f5f9",
+        cathodeEq: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)",
+        anodeEq: "Cu(s) → Cu²⁺(aq) + 2e⁻",
+        totalEq: "2H₂O(l) + Cu(s) → H₂(g) + Cu²⁺(aq) + 2OH⁻(aq)",
+        cathodeReason: "Ion K⁺ tidak tereduksi; molekul H₂O tereduksi membentuk gas H₂ dan ion OH⁻.",
+        anodeReason: "Elektroda Cu bersifat aktif (non-inert), sehingga logam Cu sendiri teroksidasi menjadi ion Cu²⁺ (mengalahkan ion I⁻).",
+        totalSummary: "Katoda: gas H₂ & OH⁻; Anoda: batang Cu melarut membentuk ion Cu²⁺ biru muda.",
+        cathodeKey: "H2O_red",
+        anodeKey: "Cu_ox",
+        reqCoefC: 1,
+        reqCoefA: 1,
+        cathodeGas: true,
+        anodeGas: false,
+        cathodeDeposit: false,
+        anodeCorrode: true,
+        naturalLeftColor: "#f1f5f9",
+        naturalRightColor: "#38bdf8",
+        indicators: {
+          none: { left: "#f1f5f9", right: "#38bdf8", leftDesc: "Gelembung gas H₂ tak berwarna.", rightDesc: "Anoda Cu terkikis & larutan sekitar menjadi biru muda (ion Cu²⁺)." },
+          pp: { left: "#ec4899", right: "#38bdf8", leftDesc: "Gelembung gas H₂ & warna merah muda keunguan (ion OH⁻).", rightDesc: "Larutan biru muda dari ion Cu²⁺ (tidak membentuk OH⁻)." },
+          amilum: { left: "#f1f5f9", right: "#38bdf8", leftDesc: "Gelembung gas H₂, tidak ada perubahan warna.", rightDesc: "Tidak terbentuk biru tua karena I⁻ tidak teroksidasi (anoda Cu aktif)." },
+          lakmus: { left: "#2563eb", right: "#38bdf8", leftDesc: "Larutan membiru menandakan suasana basa (OH⁻).", rightDesc: "Larutan kebiruan akibat terlarutnya ion Cu²⁺." }
+        }
+      },
+      "Na2SO4_C": {
+        name: "Larutan Na₂SO₄ 0,5 M (Elektroda C)",
+        initialColor: "#f1f5f9",
+        cathodeEq: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)",
+        anodeEq: "2H₂O(l) → O₂(g) + 4H⁺(aq) + 4e⁻",
+        totalEq: "6H₂O(l) → 2H₂(g) + O₂(g) + 4OH⁻(aq) + 4H⁺(aq)",
+        cathodeReason: "Kation Na⁺ (golongan IA) tidak tereduksi; air tereduksi menjadi gas H₂ dan ion OH⁻.",
+        anodeReason: "Anion SO₄²⁻ adalah sisa asam oksi yang sukar teroksidasi; air teroksidasi menjadi gas O₂ dan ion H⁺.",
+        totalSummary: "Elektrolisis air: Katoda menghasilkan H₂ & basa; Anoda menghasilkan O₂ & asam.",
+        cathodeKey: "H2O_red",
+        anodeKey: "H2O_ox",
+        reqCoefC: 2,
+        reqCoefA: 1,
+        cathodeGas: true,
+        anodeGas: true,
+        cathodeDeposit: false,
+        anodeCorrode: false,
+        naturalLeftColor: "#f1f5f9",
+        naturalRightColor: "#f1f5f9",
+        indicators: {
+          none: { left: "#f1f5f9", right: "#f1f5f9", leftDesc: "Banyak gelembung gas H₂, larutan tetap bening.", rightDesc: "Gelembung gas O₂, larutan tetap bening." },
+          pp: { left: "#ec4899", right: "#f1f5f9", leftDesc: "Gelembung gas H₂ & larutan merah muda (basa OH⁻).", rightDesc: "Gelembung gas O₂ & larutan tetap tak berwarna (asam H⁺)." },
+          amilum: { left: "#f1f5f9", right: "#f1f5f9", leftDesc: "Gelembung gas H₂, larutan tetap bening.", rightDesc: "Gelembung gas O₂, tidak ada iodin." },
+          lakmus: { left: "#2563eb", right: "#ef4444", leftDesc: "Gelembung gas H₂ & warna biru (basa OH⁻).", rightDesc: "Gelembung gas O₂ & warna merah (asam H⁺)." }
+        }
+      },
+      "Na2SO4_Cu": {
+        name: "Larutan Na₂SO₄ 0,5 M (Elektroda Cu)",
+        initialColor: "#f1f5f9",
+        cathodeEq: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)",
+        anodeEq: "Cu(s) → Cu²⁺(aq) + 2e⁻",
+        totalEq: "2H₂O(l) + Cu(s) → H₂(g) + Cu²⁺(aq) + 2OH⁻(aq)",
+        cathodeReason: "Ion Na⁺ tidak tereduksi; molekul H₂O tereduksi menjadi gas H₂ dan ion OH⁻.",
+        anodeReason: "Elektroda Cu aktif sehingga logam tembaga teroksidasi menjadi ion Cu²⁺.",
+        totalSummary: "Katoda: gas H₂ & OH⁻; Anoda: batang Cu larut menjadi ion Cu²⁺.",
+        cathodeKey: "H2O_red",
+        anodeKey: "Cu_ox",
+        reqCoefC: 1,
+        reqCoefA: 1,
+        cathodeGas: true,
+        anodeGas: false,
+        cathodeDeposit: false,
+        anodeCorrode: true,
+        naturalLeftColor: "#f1f5f9",
+        naturalRightColor: "#38bdf8",
+        indicators: {
+          none: { left: "#f1f5f9", right: "#38bdf8", leftDesc: "Gelembung gas H₂ tak berwarna.", rightDesc: "Batang Cu menipis & larutan menjadi biru muda (Cu²⁺)." },
+          pp: { left: "#ec4899", right: "#38bdf8", leftDesc: "Gelembung gas H₂ & larutan merah muda (basa OH⁻).", rightDesc: "Larutan biru muda dari ion Cu²⁺." },
+          amilum: { left: "#f1f5f9", right: "#38bdf8", leftDesc: "Gelembung gas H₂, bening.", rightDesc: "Larutan biru muda dari ion Cu²⁺." },
+          lakmus: { left: "#2563eb", right: "#38bdf8", leftDesc: "Larutan biru (basa OH⁻).", rightDesc: "Larutan biru muda dari ion Cu²⁺." }
+        }
+      },
+      "CuSO4_C": {
+        name: "Larutan CuSO₄ 0,5 M (Elektroda C)",
+        initialColor: "#38bdf8",
+        cathodeEq: "Cu²⁺(aq) + 2e⁻ → Cu(s)",
+        anodeEq: "2H₂O(l) → O₂(g) + 4H⁺(aq) + 4e⁻",
+        totalEq: "2Cu²⁺(aq) + 2H₂O(l) → 2Cu(s) + O₂(g) + 4H⁺(aq)",
+        cathodeReason: "Ion Cu²⁺ merupakan logam transisi (E° > E° air), sehingga kation Cu²⁺ tereduksi mengendap menjadi logam tembaga.",
+        anodeReason: "Elektroda C inert dan anion SO₄²⁻ sisa asam oksi, sehingga H₂O teroksidasi menjadi gas O₂ dan ion H⁺ (asam).",
+        totalSummary: "Katoda: endapan logam Cu kemerahan; Anoda: gas O₂ & larutan bersifat asam.",
+        cathodeKey: "Cu_red",
+        anodeKey: "H2O_ox",
+        reqCoefC: 2,
+        reqCoefA: 1,
+        cathodeGas: false,
+        anodeGas: true,
+        cathodeDeposit: true,
+        anodeCorrode: false,
+        naturalLeftColor: "#bae6fd", // Biru memudar karena Cu2+ berkurang
+        naturalRightColor: "#38bdf8",
+        indicators: {
+          none: { left: "#bae6fd", right: "#38bdf8", leftDesc: "Terbentuk endapan cokelat kemerahan (Cu) & warna biru memudar.", rightDesc: "Gelembung gas O₂ tak berwarna." },
+          pp: { left: "#bae6fd", right: "#38bdf8", leftDesc: "Endapan Cu kemerahan; tidak berubah pink karena tidak ada OH⁻.", rightDesc: "Gelembung gas O₂; PP tetap tak berwarna (suasana asam H⁺)." },
+          amilum: { left: "#bae6fd", right: "#38bdf8", leftDesc: "Endapan Cu kemerahan di katoda.", rightDesc: "Gelembung gas O₂ di anoda." },
+          lakmus: { left: "#bae6fd", right: "#ef4444", leftDesc: "Endapan Cu kemerahan pada katoda.", rightDesc: "Gelembung gas O₂ & larutan menjadi kemerahan (asam H⁺)." }
+        }
+      },
+      "CuSO4_Cu": {
+        name: "Larutan CuSO₄ 0,5 M (Elektroda Cu)",
+        initialColor: "#38bdf8",
+        cathodeEq: "Cu²⁺(aq) + 2e⁻ → Cu(s)",
+        anodeEq: "Cu(s) → Cu²⁺(aq) + 2e⁻",
+        totalEq: "Cu(s, anoda) → Cu(s, katoda)",
+        cathodeReason: "Ion Cu²⁺ tereduksi melapisi katoda dengan endapan logam tembaga murni.",
+        anodeReason: "Elektroda Cu aktif sehingga logam tembaga di anoda teroksidasi menggantikan ion Cu²⁺ di larutan.",
+        totalSummary: "Pemurnian/penyepuhan tembaga: Katoda menebal, anoda menipis, kepekatan warna biru tetap.",
+        cathodeKey: "Cu_red",
+        anodeKey: "Cu_ox",
+        reqCoefC: 1,
+        reqCoefA: 1,
+        cathodeGas: false,
+        anodeGas: false,
+        cathodeDeposit: true,
+        anodeCorrode: true,
+        naturalLeftColor: "#38bdf8",
+        naturalRightColor: "#38bdf8",
+        indicators: {
+          none: { left: "#38bdf8", right: "#38bdf8", leftDesc: "Endapan logam Cu bertambah tebal pada katoda.", rightDesc: "Batang anoda Cu terkikis; kepekatan biru larutan stabil." },
+          pp: { left: "#38bdf8", right: "#38bdf8", leftDesc: "Endapan Cu terbentuk, tidak ada perubahan warna basa.", rightDesc: "Anoda Cu terkikis, larutan tetap biru." },
+          amilum: { left: "#38bdf8", right: "#38bdf8", leftDesc: "Endapan Cu terbentuk di katoda.", rightDesc: "Anoda Cu larut menghasilkan ion Cu²⁺." },
+          lakmus: { left: "#38bdf8", right: "#38bdf8", leftDesc: "Endapan Cu terbentuk, pH relatif netral.", rightDesc: "Anoda Cu terkikis, warna biru CuSO₄ dominan." }
+        }
+      },
+      "NaCl_C": {
+        name: "Larutan NaCl Pekat (Elektroda C)",
+        initialColor: "#f1f5f9",
+        cathodeEq: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)",
+        anodeEq: "2Cl⁻(aq) → Cl₂(g) + 2e⁻",
+        totalEq: "2H₂O(l) + 2Cl⁻(aq) → H₂(g) + Cl₂(g) + 2OH⁻(aq)",
+        cathodeReason: "Ion Na⁺ tidak tereduksi; air tereduksi membentuk gas H₂ dan ion OH⁻.",
+        anodeReason: "Pada larutan NaCl pekat dengan elektroda C inert, ion Cl⁻ teroksidasi membentuk gas klorin (Cl₂).",
+        totalSummary: "Katoda: gas H₂ & basa (NaOH); Anoda: gas klorin (Cl₂) berbau khas.",
+        cathodeKey: "H2O_red",
+        anodeKey: "Cl_ox",
+        reqCoefC: 1,
+        reqCoefA: 1,
+        cathodeGas: true,
+        anodeGas: true,
+        cathodeDeposit: false,
+        anodeCorrode: false,
+        naturalLeftColor: "#f1f5f9",
+        naturalRightColor: "#fef08a", // Kuning kehijauan sangat pucat dari Cl2 terlarut
+        indicators: {
+          none: { left: "#f1f5f9", right: "#fef08a", leftDesc: "Gelembung gas H₂ tak berwarna.", rightDesc: "Gelembung gas Cl₂ (kuning kehijauan pucat & berbau menyengat)." },
+          pp: { left: "#ec4899", right: "#fef08a", leftDesc: "Gelembung gas H₂ & larutan merah muda keunguan (basa OH⁻).", rightDesc: "Gelembung gas Cl₂, warna tetap pucat." },
+          amilum: { left: "#f1f5f9", right: "#fef08a", leftDesc: "Gelembung gas H₂.", rightDesc: "Gelembung gas Cl₂ (tidak membentuk biru tua seperti I₂)." },
+          lakmus: { left: "#2563eb", right: "#fef9c3", leftDesc: "Gelembung gas H₂ & larutan biru (sifat basa).", rightDesc: "Gelembung gas Cl₂ memucatkan warna indikator (sifat oksidator)." }
+        }
+      },
+      "NaCl_Cu": {
+        name: "Larutan NaCl Pekat (Elektroda Cu)",
+        initialColor: "#f1f5f9",
+        cathodeEq: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)",
+        anodeEq: "Cu(s) → Cu²⁺(aq) + 2e⁻",
+        totalEq: "2H₂O(l) + Cu(s) → H₂(g) + Cu²⁺(aq) + 2OH⁻(aq)",
+        cathodeReason: "Ion Na⁺ tidak tereduksi; air tereduksi menjadi gas H₂ dan ion OH⁻.",
+        anodeReason: "Elektroda Cu bersifat aktif sehingga logam tembaga lebih mudah teroksidasi daripada ion Cl⁻.",
+        totalSummary: "Katoda: gas H₂ & OH⁻; Anoda: batang Cu melarut menjadi ion Cu²⁺.",
+        cathodeKey: "H2O_red",
+        anodeKey: "Cu_ox",
+        reqCoefC: 1,
+        reqCoefA: 1,
+        cathodeGas: true,
+        anodeGas: false,
+        cathodeDeposit: false,
+        anodeCorrode: true,
+        naturalLeftColor: "#f1f5f9",
+        naturalRightColor: "#38bdf8",
+        indicators: {
+          none: { left: "#f1f5f9", right: "#38bdf8", leftDesc: "Gelembung gas H₂ tak berwarna.", rightDesc: "Batang Cu terkikis & larutan sekitar membiru (Cu²⁺)." },
+          pp: { left: "#ec4899", right: "#38bdf8", leftDesc: "Gelembung gas H₂ & larutan merah muda (basa OH⁻).", rightDesc: "Larutan biru muda dari ion Cu²⁺." },
+          amilum: { left: "#f1f5f9", right: "#38bdf8", leftDesc: "Gelembung gas H₂.", rightDesc: "Larutan biru muda dari ion Cu²⁺." },
+          lakmus: { left: "#2563eb", right: "#38bdf8", leftDesc: "Larutan biru (suasana basa OH⁻).", rightDesc: "Larutan biru muda dari ion Cu²⁺." }
+        }
+      }
+    };
+
+    // State Aplikasi Praktikum
+    let state = {
+      electrolyte: "KI",
+      electrode: "C",
+      indicator: "none",
+      isPowerOn: false,
+      isIndicatorDropped: false,
+      elapsedSeconds: 0,
+      timerInterval: null,
+      recordCount: 0
+    };
+
+    // Inisialisasi saat halaman dimuat
+    window.addEventListener("DOMContentLoaded", () => {
+      renderBubbles();
+      ubahKonfigurasi();
+    });
+
+    function getCurrentScenario() {
+      const key = `${state.electrolyte}_${state.electrode}`;
+      return ELECTROLYSIS_DATA[key];
+    }
+
+    // Membuat elemen gelembung gas SVG pada katoda dan anoda
+    function renderBubbles() {
+      const cathodeGroup = document.getElementById("cathodeBubbles");
+      const anodeGroup = document.getElementById("anodeBubbles");
+      cathodeGroup.innerHTML = "";
+      anodeGroup.innerHTML = "";
+
+      const bubblePositionsLeft = [173, 179, 185, 191, 196, 176, 188, 194];
+      const bubblePositionsRight = [403, 409, 415, 421, 426, 406, 418, 424];
+
+      bubblePositionsLeft.forEach((cx, idx) => {
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("cx", cx);
+        circle.setAttribute("cy", 272 - (idx % 3) * 14);
+        circle.setAttribute("r", 2.5 + (idx % 3) * 0.8);
+        circle.setAttribute("fill", "#ffffff");
+        circle.setAttribute("stroke", "#94a3b8");
+        circle.setAttribute("stroke-width", "0.8");
+        circle.classList.add("bubble", "hidden");
+        circle.style.setProperty("--dur", `${1.6 + (idx % 4) * 0.35}s`);
+        circle.style.setProperty("--delay", `${(idx * 0.25).toFixed(2)}s`);
+        cathodeGroup.appendChild(circle);
+      });
+
+      bubblePositionsRight.forEach((cx, idx) => {
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("cx", cx);
+        circle.setAttribute("cy", 272 - (idx % 3) * 14);
+        circle.setAttribute("r", 2.5 + (idx % 3) * 0.8);
+        circle.setAttribute("fill", "#ffffff");
+        circle.setAttribute("stroke", "#94a3b8");
+        circle.setAttribute("stroke-width", "0.8");
+        circle.classList.add("bubble", "hidden");
+        circle.style.setProperty("--dur", `${1.7 + (idx % 4) * 0.35}s`);
+        circle.style.setProperty("--delay", `${(idx * 0.28).toFixed(2)}s`);
+        anodeGroup.appendChild(circle);
+      });
+    }
+
+    // Dipanggil ketika larutan atau elektroda diubah
+    function ubahKonfigurasi() {
+      state.electrolyte = document.getElementById("selectElectrolyte").value;
+      state.electrode = document.getElementById("selectElectrode").value;
+      state.isIndicatorDropped = false;
+      state.elapsedSeconds = 0;
+
+      // Matikan arus terlebih dahulu saat mengganti bahan agar realistis
+      if (state.isPowerOn) {
+        stopPowerSimulation();
+      }
+
+      const data = getCurrentScenario();
+
+      // Update tampilan batang elektroda (Karbon vs Tembaga)
+      const cathodeRod = document.getElementById("cathodeRod");
+      const anodeRod = document.getElementById("anodeRod");
+      const cathodeMatLabel = document.getElementById("cathodeMatLabel");
+      const anodeMatLabel = document.getElementById("anodeMatLabel");
+
+      if (state.electrode === "C") {
+        cathodeRod.setAttribute("fill", "url(#carbonGrad)");
+        anodeRod.setAttribute("fill", "url(#carbonGrad)");
+        cathodeMatLabel.textContent = "Karbon (C)";
+        anodeMatLabel.textContent = "Karbon (C)";
+        document.getElementById("anodeRuleBadge").textContent = "Elektroda Inert";
+      } else {
+        cathodeRod.setAttribute("fill", "url(#copperGrad)");
+        anodeRod.setAttribute("fill", "url(#copperGrad)");
+        cathodeMatLabel.textContent = "Tembaga (Cu)";
+        anodeMatLabel.textContent = "Tembaga (Cu)";
+        document.getElementById("anodeRuleBadge").textContent = "Elektroda Aktif";
+      }
+
+      // Update badge larutan di bawah tabung
+      const labelMap = {
+        KI: "Larutan KI 0,5 M",
+        Na2SO4: "Larutan Na₂SO₄ 0,5 M",
+        CuSO4: "Larutan CuSO₄ 0,5 M",
+        NaCl: "Larutan NaCl Pekat"
+      };
+      document.getElementById("tubeSolutionBadge").textContent = labelMap[state.electrolyte];
+
+      // Update persamaan reaksi otomatis
+      document.getElementById("autoCathodeEq").textContent = data.cathodeEq;
+      document.getElementById("autoCathodeReason").textContent = data.cathodeReason;
+      document.getElementById("autoAnodeEq").textContent = data.anodeEq;
+      document.getElementById("autoAnodeReason").textContent = data.anodeReason;
+      document.getElementById("autoTotalEq").textContent = data.totalEq;
+      document.getElementById("autoTotalSummary").textContent = data.totalSummary;
+
+      // Reset feedback custom mode
+      document.getElementById("customFeedbackBox").classList.add("hidden");
+
+      updateVisuals();
+    }
+
+    function ubahIndikatorPilihan() {
+      state.indicator = document.getElementById("selectIndicator").value;
+      state.isIndicatorDropped = false;
+      updateVisuals();
+    }
+
+    // Nyalakan / Matikan Sumber Arus DC
+    function togglePower() {
+      if (state.isPowerOn) {
+        stopPowerSimulation();
+      } else {
+        startPowerSimulation();
+      }
+      updateVisuals();
+    }
+
+    function startPowerSimulation() {
+      state.isPowerOn = true;
+      const btn = document.getElementById("btnPower");
+      btn.classList.remove("bg-emerald-600", "hover:bg-emerald-700");
+      btn.classList.add("bg-rose-600", "hover:bg-rose-700");
+      document.getElementById("btnPowerText").textContent = "Matikan Sumber Arus (DC)";
+
+      const badge = document.getElementById("statusBadge");
+      badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> Arus Listrik: MENYALA (6.0 V)`;
+
+      document.getElementById("voltageDisplay").textContent = "6.0 V (ON)";
+      document.getElementById("voltageDisplay").setAttribute("fill", "#34d399");
+      document.getElementById("electronFlowGroup").classList.remove("hidden");
+
+      state.timerInterval = setInterval(() => {
+        state.elapsedSeconds += 1;
+        document.getElementById("timerLabel").textContent = `Waktu: ${state.elapsedSeconds} dtk`;
+      }, 1000);
+    }
+
+    function stopPowerSimulation() {
+      state.isPowerOn = false;
+      clearInterval(state.timerInterval);
+
+      const btn = document.getElementById("btnPower");
+      btn.classList.remove("bg-rose-600", "hover:bg-rose-700");
+      btn.classList.add("bg-emerald-600", "hover:bg-emerald-700");
+      document.getElementById("btnPowerText").textContent = "Nyalakan Sumber Arus (DC 6V)";
+
+      const badge = document.getElementById("statusBadge");
+      badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200";
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Arus Listrik: MATI`;
+
+      document.getElementById("voltageDisplay").textContent = "0.0 V (OFF)";
+      document.getElementById("voltageDisplay").setAttribute("fill", "#64748b");
+      document.getElementById("electronFlowGroup").classList.add("hidden");
+    }
+
+    // Animasi & Efek Tetesan Indikator
+    function teteskanIndikator() {
+      const selectedInd = document.getElementById("selectIndicator").value;
+      if (selectedInd === "none") {
+        tampilkanPesanSingkat("Pilih jenis indikator terlebih dahulu (Fenolftalein, Amilum, atau Lakmus) pada menu dropdown.");
+        return;
+      }
+
+      state.indicator = selectedInd;
+      state.isIndicatorDropped = true;
+
+      // Warna tetesan pipet sesuai indikator
+      const dropColors = {
+        pp: "#f8fafc",
+        amilum: "#f1f5f9",
+        lakmus: "#7c3aed"
+      };
+      const dropColor = dropColors[selectedInd] || "#ec4899";
+
+      const pLeft = document.getElementById("pipetteLeft");
+      const pRight = document.getElementById("pipetteRight");
+      const cLeft = document.getElementById("dropLeftCircle");
+      const cRight = document.getElementById("dropRightCircle");
+
+      cLeft.setAttribute("fill", dropColor);
+      cRight.setAttribute("fill", dropColor);
+
+      pLeft.classList.remove("hidden");
+      pRight.classList.remove("hidden");
+
+      // Restart animasi tetes
+      cLeft.classList.remove("pipette-drop");
+      cRight.classList.remove("pipette-drop");
+      void cLeft.offsetWidth;
+      cLeft.classList.add("pipette-drop");
+      cRight.classList.add("pipette-drop");
+
+      setTimeout(() => {
+        pLeft.classList.add("hidden");
+        pRight.classList.add("hidden");
+        updateVisuals();
+      }, 750);
+    }
+
+    // Memperbarui warna cairan tabung U, gelembung gas, dan teks observasi
+    function updateVisuals() {
+      const data = getCurrentScenario();
+      const gradLeftOuter = document.getElementById("gradLeftOuter");
+      const gradLeftInner = document.getElementById("gradLeftInner");
+      const gradCenter = document.getElementById("gradCenter");
+      const gradRightInner = document.getElementById("gradRightInner");
+      const gradRightOuter = document.getElementById("gradRightOuter");
+
+      const cathodeBubbles = document.querySelectorAll("#cathodeBubbles .bubble");
+      const anodeBubbles = document.querySelectorAll("#anodeBubbles .bubble");
+      const cathodeDeposit = document.getElementById("cathodeDeposit");
+      const anodeCorrode = document.getElementById("anodeCorrode");
+
+      const obsCathodeText = document.getElementById("obsCathodeText");
+      const obsAnodeText = document.getElementById("obsAnodeText");
+
+      // Atur warna tengah tabung sesuai warna awal larutan
+      gradCenter.setAttribute("stop-color", data.initialColor);
+
+      if (!state.isPowerOn) {
+        // Arus belum dinyalakan
+        cathodeBubbles.forEach(b => b.classList.add("hidden"));
+        anodeBubbles.forEach(b => b.classList.add("hidden"));
+        cathodeDeposit.setAttribute("opacity", "0");
+        anodeCorrode.setAttribute("opacity", "0");
+
+        let baseColor = data.initialColor;
+        if (state.isIndicatorDropped && state.indicator === "lakmus") {
+          baseColor = "#a855f7"; // Ungu netral lakmus sebelum arus menyala
+        }
+
+        gradLeftOuter.setAttribute("stop-color", baseColor);
+        gradLeftInner.setAttribute("stop-color", baseColor);
+        gradRightInner.setAttribute("stop-color", baseColor);
+        gradRightOuter.setAttribute("stop-color", baseColor);
+
+        obsCathodeText.textContent = "Arus belum dinyalakan. Belum terjadi reaksi reduksi.";
+        obsAnodeText.textContent = "Arus belum dinyalakan. Belum terjadi reaksi oksidasi.";
+        return;
+      }
+
+      // Jika arus menyala: tampilkan gelembung & endapan sesuai skenario
+      cathodeBubbles.forEach(b => b.classList.toggle("hidden", !data.cathodeGas));
+      anodeBubbles.forEach(b => b.classList.toggle("hidden", !data.anodeGas));
+      cathodeDeposit.setAttribute("opacity", data.cathodeDeposit ? "0.92" : "0");
+      anodeCorrode.setAttribute("opacity", data.anodeCorrode ? "0.85" : "0");
+
+      // Tentukan warna di sisi katoda & anoda
+      const indKey = state.isIndicatorDropped ? state.indicator : "none";
+      const indInfo = data.indicators[indKey] || data.indicators.none;
+
+      gradLeftOuter.setAttribute("stop-color", indInfo.left);
+      gradLeftInner.setAttribute("stop-color", indInfo.left);
+      gradRightInner.setAttribute("stop-color", indInfo.right);
+      gradRightOuter.setAttribute("stop-color", indInfo.right);
+
+      obsCathodeText.textContent = indInfo.leftDesc;
+      obsAnodeText.textContent = indInfo.rightDesc;
+    }
+
+    // Switch Mode Persamaan (Otomatis vs Susun Sendiri)
+    function setEquationMode(mode) {
+      const tabAuto = document.getElementById("tabAutoEq");
+      const tabCustom = document.getElementById("tabCustomEq");
+      const autoPanel = document.getElementById("autoEquationPanel");
+      const customPanel = document.getElementById("customEquationPanel");
+
+      if (mode === "auto") {
+        tabAuto.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-700 shadow-sm transition";
+        tabCustom.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+        autoPanel.classList.remove("hidden");
+        customPanel.classList.add("hidden");
+      } else {
+        tabCustom.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-700 shadow-sm transition";
+        tabAuto.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+        customPanel.classList.remove("hidden");
+        autoPanel.classList.add("hidden");
+      }
+    }
+
+    // Evaluasi Persamaan Reaksi yang Disusun Pengguna
+    function periksaPersamaanPengguna() {
+      const data = getCurrentScenario();
+      const userC = document.getElementById("userCathodeSelect").value;
+      const userA = document.getElementById("userAnodeSelect").value;
+      const coefC = parseInt(document.getElementById("coefCathode").value, 10);
+      const coefA = parseInt(document.getElementById("coefAnode").value, 10);
+      const feedbackBox = document.getElementById("customFeedbackBox");
+
+      feedbackBox.classList.remove("hidden");
+
+      if (!userC || !userA) {
+        feedbackBox.className = "rounded-xl p-3.5 text-xs sm:text-sm border bg-amber-50 border-amber-300 text-amber-900";
+        feedbackBox.innerHTML = "<strong>Lengkapi pilihan:</strong> Silakan pilih setengah reaksi di Katoda (-) maupun di Anoda (+) terlebih dahulu.";
+        return;
+      }
+
+      const isCathodeRight = userC === data.cathodeKey;
+      const isAnodeRight = userA === data.anodeKey;
+      const isCoefRight = (coefC === data.reqCoefC && coefA === data.reqCoefA);
+
+      if (isCathodeRight && isAnodeRight && isCoefRight) {
+        feedbackBox.className = "rounded-xl p-3.5 text-xs sm:text-sm border bg-emerald-50 border-emerald-300 text-emerald-950 space-y-1";
+        feedbackBox.innerHTML = `
+          <div class="font-bold text-emerald-800">Tepat Sekali! Persamaan Reaksi &amp; Koefisien Setara.</div>
+          <div class="font-chem text-xs sm:text-sm bg-white p-2.5 rounded-lg border border-emerald-200 mt-1">
+            <strong>Reaksi Total:</strong> ${data.totalEq}
+          </div>
+        `;
+      } else {
+        let hints = [];
+        if (!isCathodeRight) {
+          hints.push("Reaksi di <strong>Katoda (-)</strong> belum tepat. Perhatikan apakah kation logam (seperti Cu²⁺) atau molekul H₂O yang tereduksi.");
+        }
+        if (!isAnodeRight) {
+          hints.push("Reaksi di <strong>Anoda (+)</strong> belum tepat. Periksa jenis elektroda (inert C vs aktif Cu) serta jenis anionnya.");
+        }
+        if (isCathodeRight && isAnodeRight && !isCoefRight) {
+          hints.push(`Spesi reaksi sudah benar, tetapi <strong>pengali elektron</strong> belum setara (jumlah e⁻ dilepas harus sama dengan e⁻ diterima).`);
+        }
+
+        feedbackBox.className = "rounded-xl p-3.5 text-xs sm:text-sm border bg-rose-50 border-rose-300 text-rose-950 space-y-1";
+        feedbackBox.innerHTML = `
+          <div class="font-bold text-rose-800">Masih Ada Bagian yang Perlu Diperbaiki:</div>
+          <ul class="list-disc list-inside space-y-0.5 text-xs">${hints.map(h => `<li>${h}</li>`).join("")}</ul>
+        `;
+      }
+    }
+
+    function resetCustomBuilder() {
+      document.getElementById("userCathodeSelect").value = "";
+      document.getElementById("userAnodeSelect").value = "";
+      document.getElementById("coefCathode").value = "1";
+      document.getElementById("coefAnode").value = "1";
+      document.getElementById("customFeedbackBox").classList.add("hidden");
+    }
+
+    // Mencatat Hasil Pengamatan ke dalam Tabel Laporan
+    function catatHasilKeTabel() {
+      if (!state.isPowerOn) {
+        tampilkanPesanSingkat("Nyalakan Sumber Arus (DC 6V) terlebih dahulu agar reaksi berlangsung sebelum mencatat hasil pengamatan.");
+        return;
+      }
+
+      const data = getCurrentScenario();
+      const indNames = {
+        none: "Tanpa Indikator",
+        pp: "Fenolftalein (PP)",
+        amilum: "Amilum (Kanji)",
+        lakmus: "Lakmus Cair"
+      };
+      const indKey = state.isIndicatorDropped ? state.indicator : "none";
+      const indInfo = data.indicators[indKey];
+
+      const tbody = document.getElementById("observationTableBody");
+      const emptyRow = document.getElementById("emptyRow");
+      if (emptyRow) emptyRow.remove();
+
+      state.recordCount += 1;
+      const tr = document.createElement("tr");
+      tr.className = "hover:bg-slate-50 transition";
+      tr.innerHTML = `
+        <td class="py-3 px-3.5 font-semibold text-slate-600">${state.recordCount}</td>
+        <td class="py-3 px-3.5 font-bold text-slate-800">${data.name}</td>
+        <td class="py-3 px-3.5 text-slate-600">${indNames[indKey]}</td>
+        <td class="py-3 px-3.5 text-slate-700">
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full shrink-0 border border-slate-300" style="background:${indInfo.left}"></span>
+            <span>${indInfo.leftDesc}</span>
+          </div>
+        </td>
+        <td class="py-3 px-3.5 text-slate-700">
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full shrink-0 border border-slate-300" style="background:${indInfo.right}"></span>
+            <span>${indInfo.rightDesc}</span>
+          </div>
+        </td>
+        <td class="py-3 px-3.5 text-xs font-medium text-slate-600">${data.totalSummary}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    function hapusSemuaCatatan() {
+      state.recordCount = 0;
+      const tbody = document.getElementById("observationTableBody");
+      tbody.innerHTML = `
+        <tr id="emptyRow">
+          <td colspan="6" class="py-6 px-4 text-center text-slate-400 text-xs">
+            Tabel pengamatan dibersihkan. Nyalakan arus dan klik <strong>"+ Catat Pengamatan Saat Ini"</strong> untuk menambah data baru.
+          </td>
+        </tr>
+      `;
+    }
+
+    function resetPraktikum() {
+      stopPowerSimulation();
+      state.isIndicatorDropped = false;
+      state.elapsedSeconds = 0;
+      document.getElementById("timerLabel").textContent = "Waktu: 0 dtk";
+      document.getElementById("selectIndicator").value = "none";
+      state.indicator = "none";
+      updateVisuals();
+    }
+
+    function bukaPanduanModal() {
+      document.getElementById("guideModal").classList.remove("hidden");
+    }
+
+    function tutupPanduanModal() {
+      document.getElementById("guideModal").classList.add("hidden");
+    }
+
+    // Toast notifikasi pengganti alert()
+    function tampilkanPesanSingkat(pesan) {
+      const existing = document.getElementById("toastMsg");
+      if (existing) existing.remove();
+
+      const toast = document.createElement("div");
+      toast.id = "toastMsg";
+      toast.className = "fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700 transition-opacity";
+      toast.textContent = pesan;
+      document.body.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+  </script>
+</body>
+</html>
+```
